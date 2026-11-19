@@ -21,6 +21,8 @@ export default defineConfig({
             'clipboardWrite',
             'webNavigation',
             'https://notebook.google.com/*',
+            'https://notebooklm.google.com/*',
+            'https://notebooklm.google/*',
             'https://*.usercontent.goog/*',
             'https://*.scf.usercontent.goog/*',
             '*://*.usercontent.goog/*',
@@ -41,6 +43,8 @@ export default defineConfig({
         : {
             host_permissions: [
               'https://notebook.google.com/*',
+              'https://notebooklm.google.com/*',
+              'https://notebooklm.google/*',
               'https://*.usercontent.goog/*',
             ],
           }),

@@ -4,12 +4,20 @@ let contentScriptEntrypoint;
 
 if (import.meta.env.FIREFOX) {
   contentScriptEntrypoint = defineContentScript({
-    matches: ['https://notebook.google.com/*'],
+    matches: [
+      'https://notebook.google.com/*',
+      'https://notebooklm.google.com/*',
+      'https://notebooklm.google/*',
+    ],
     main() {},
   });
 } else {
   contentScriptEntrypoint = defineContentScript({
-    matches: ['https://notebook.google.com/*'],
+    matches: [
+      'https://notebook.google.com/*',
+      'https://notebooklm.google.com/*',
+      'https://notebooklm.google/*',
+    ],
     allFrames: true,
     main() {
       let footerContainer: Element | null;
@@ -30,7 +38,9 @@ if (import.meta.env.FIREFOX) {
       });
 
       window.addEventListener('message', (event) => {
-        if (event.data.type === 'NOTEBOOKLM_DATA') handleNotebookLMData(event.data.data);
+        if (event.data?.type !== 'NOTEBOOKLM_DATA') return;
+        console.log('[AnkiNLM] dados recebidos', location.href);
+        handleNotebookLMData(event.data.data);
       });
 
       observer.observe(document.body, { childList: true, subtree: true });
@@ -47,7 +57,14 @@ if (import.meta.env.FIREFOX) {
 
       function handleNotebookLMData(data: string) {
         const blob = createCsvBlob(data);
-        if (!blob || !footerContainer) return;
+        // o observer pode ter perdido o rodapé (já existia ou veio dentro de outro nó)
+        footerContainer ??= document.querySelector('artifact-viewer .artifact-footer');
+        if (!blob || !footerContainer) {
+          console.warn('[AnkiNLM] blob ou rodapé não encontrado', { blob, footerContainer });
+          return;
+        }
+        if (footerContainer.hasAttribute('data-ankinlm')) return; // evita botões duplicados
+        footerContainer.setAttribute('data-ankinlm', '');
 
         const copyBtn = createStyledButton(footerContainer, 'Copy', 'content_copy');
         copyBtn.addEventListener('click', () => {
