@@ -132,25 +132,39 @@ if (import.meta.env.FIREFOX) {
             frameIds: [details.frameId],
             // matchOriginAsFallback: true,
           } as chrome.scripting.InjectionTarget & { matchOriginAsFallback: boolean },
-          func: () => {
-            console.log('script injetado no iframe');
-            const dataElement = document.body.querySelector('app-root');
-            if (!dataElement) return;
+          func: () =>
+            new Promise<void>((resolve) => {
+              console.log('[AnkiNLM] script injetado no iframe', location.href);
 
-            const data = dataElement.getAttribute('data-app-data');
-            if (!data || typeof data !== 'string') return;
+              const send = () => {
+                const dataElement = document.querySelector('app-root');
+                const data = dataElement?.getAttribute('data-app-data');
+                if (!data || typeof data !== 'string') return false;
 
-            window.parent.postMessage(
-              {
-                type: 'NOTEBOOKLM_DATA',
-                data,
-              },
-              '*'
-            );
-          },
+                console.log('[AnkiNLM] enviando dados para o parent');
+                window.parent.postMessage({ type: 'NOTEBOOKLM_DATA', data }, '*');
+                return true;
+              };
+
+              if (send()) return resolve();
+
+              // o iframe ainda está carregando no onCommitted: espera o app-root aparecer
+              const obs = new MutationObserver(() => {
+                if (send()) {
+                  obs.disconnect();
+                  resolve();
+                }
+              });
+              obs.observe(document, { childList: true, subtree: true, attributes: true });
+              setTimeout(() => {
+                obs.disconnect();
+                console.warn('[AnkiNLM] app-root/data-app-data não encontrado no iframe');
+                resolve();
+              }, 15000);
+            }),
         });
       } catch (error: unknown) {
-        console.error(error);
+        console.error(`Falha ao injetar em ${details.url}`, error);
       }
     });
   });
